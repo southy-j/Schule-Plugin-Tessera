@@ -1,0 +1,30 @@
+{
+  "_meta": { "name": "English" },
+  "screen": {
+    "heading": "Stundenplan {name}",
+    "heading_plain": "Stundenplan",
+    "week": "KW {week} ab {day}",
+    "loading": "wird geladen",
+    "empty": "kein Stundenplan",
+    "mo": "Mo",
+    "di": "Di",
+    "mi": "Mi",
+    "do": "Do",
+    "fr": "Fr",
+    "monday": "Montag",
+    "tuesday": "Dienstag",
+    "wednesday": "Mittwoch",
+    "thursday": "Donnerstag",
+    "friday": "Freitag"
+  },
+  "app": {
+    "name": "Schule-Plugin-Tessera",
+    "summary": "The school timetable from Home Assistant, as the week or as one day.",
+    "tile_week": "Woche",
+    "tile_week_example": "Monday to Friday, four cells wide",
+    "tile_day": "Tag",
+    "tile_day_example": "One day, for a small screen",
+    "schedule": "Timetable sensor",
+    "schedule_hint": "The Wochenplan JSON sensor. Its id ends in weekly_schedule_json. Elisa's sensor is already filled in."
+  }
+}

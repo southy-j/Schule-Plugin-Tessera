@@ -1,0 +1,40 @@
+# Sample week for the Tessera bench. The plan is the attribute the screen reads.
+tiles:
+  - tile: woche
+    name: Stundenplan Elisa
+    sizes: [4x3]
+  - tile: tag
+    name: Stundenplan Elisa
+    sizes: [2x2]
+
+states:
+  sensor.schule_elisa_lausch_weekly_schedule_json:
+    state: "KW 49 (2026-11-30)"
+    attributes:
+      plan:
+        - ID: 1
+          Stunde: "1. 08:00 - 08:45"
+          Mo: "De\nSchmidt\nR12"
+          Di: "En\nBrown\nR3"
+          Mi: "Ma\nMüller\nR2"
+          Do: "Ge\nKoch\nR4"
+          Fr: "Sp\nKlein\nTH"
+        - break: true
+          Stunde: "08:45 - 09:00"
+          label: Pause
+        - ID: 2
+          Stunde: "2. 09:00 - 09:45"
+          Mo: "Ma (De) ⚠️\nNeu\nR1"
+          Di: "De ❌\nAlt\nR1"
+          Mi: "Ch\nNeu (Alt) 🔁\nR5"
+          Do: "Ph\nLang\nR2 (R1) 🚪"
+          Fr: "Mu 📝\nBerg\nM1"
+        - ID: 3
+          Stunde: "3. 10:00 - 10:45"
+          Mo: "Verf\nHof\nR9"
+          Di: "De ❌\nAlt\nR1\n\nEn\nVertreter\nR3"
+          Mi: "Französisch\nL\nR4"
+          Do: ""
+          Fr: "Pw\nL\nR6"
+
+time_zone: Europe/Berlin

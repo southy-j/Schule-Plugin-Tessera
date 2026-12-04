@@ -1,0 +1,22 @@
+# What a screen gets. SCHEDULE is the Wochenplan JSON sensor chosen when the plugin
+# was added. An empty choice keeps Elisa's sensor.
+defaults:
+  SCHEDULE: sensor.schule_elisa_lausch_weekly_schedule_json
+
+# The week label is the sensor's state ("KW 49 (2026-11-30)"). The grid is the plan
+# attribute. Home Assistant sends that list as text; a tile attribute would drop it.
+text_sensor:
+  - platform: homeassistant
+    id: schule_plugin_tessera_week
+    entity_id: ${SCHEDULE}
+    internal: true
+  - platform: homeassistant
+    id: schule_plugin_tessera_plan
+    entity_id: ${SCHEDULE}
+    attribute: plan
+    internal: true
+
+schule_plugin_tessera:
+  schedule: ${SCHEDULE}
+  week: schule_plugin_tessera_week
+  plan: schule_plugin_tessera_plan

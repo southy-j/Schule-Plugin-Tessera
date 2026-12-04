@@ -1,0 +1,42 @@
+# Schule-Plugin-Tessera. The plan is a list of lesson objects, which a tile attribute
+# cannot carry, so the screen reads the Wochenplan JSON sensor named by the input.
+# Each tile has one size: that size is what a new tile starts at (docs/MANIFEST.md).
+id: schule_plugin_tessera
+version: 0.1.0
+api: "0.26"
+icon: calendar
+maintainer: southy-j
+license: MIT
+stage: beta
+topics: [calendar]
+requires:
+  esphome: 2026.6.2
+boards: any
+flash_kb: 28
+
+permissions:
+  read_entities: ["{schedule}"]
+
+inputs:
+  - id: schedule
+    kind: entity
+    domains: [sensor]
+    scope: screen
+    label: schedule
+    hint: schedule_hint
+
+tiles:
+  # The week. Four cells wide and three high: the hour, then Monday to Friday.
+  - id: woche
+    name: tile_week
+    icon: calendar
+    sizes: { min: 4x3, max: 4x3 }
+    memory: 8192
+    example: tile_week_example
+  # One day, for a small screen. Two cells by two.
+  - id: tag
+    name: tile_day
+    icon: calendar
+    sizes: { min: 2x2, max: 2x2 }
+    memory: 4096
+    example: tile_day_example
