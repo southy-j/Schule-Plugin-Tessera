@@ -8,6 +8,14 @@ happen is red. A different lesson that day is yellow.
 
 The sensor's `plan` attribute is the current week, Monday to Friday. From Saturday
 that attribute is already the next week, and the tile shows the week the sensor sends.
+Hours 1 through 6 are always shown. Hour 1 starts at 07:50. A later hour stays when the
+plan has it. An empty cell stays empty.
+
+Schultermine come from the existing calendar `calendar.schule_elisa_lausch_schultermine`.
+An event is drawn on the lesson hour it overlaps, such as 14:00 in hour 7. The
+Schulmanager subject stays. When both are in one cell, both are shown. A cancelled
+lesson stays red and a changed subject stays yellow. Recurring events come from that
+calendar.
 
 ## Set up
 

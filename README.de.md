@@ -9,6 +9,14 @@ gelb.
 
 Das Attribut `plan` ist die aktuelle Woche, Montag bis Freitag. Ab Samstag steht dort
 bereits die nächste Woche. Die Kachel zeigt die Woche, die der Sensor schickt.
+Die Stunden 1 bis 6 stehen immer da. Stunde 1 beginnt um 07:50. Eine spätere Stunde
+bleibt, wenn der Plan sie hat. Eine leere Zelle bleibt leer.
+
+Schultermine kommen aus dem vorhandenen Kalender `calendar.schule_elisa_lausch_schultermine`.
+Ein Termin steht in der Stunde, die er überdeckt, zum Beispiel 14:00 in Stunde 7.
+Das Fach aus dem Schulmanager bleibt. Stehen beide in einer Zelle, sind beide zu sehen.
+Eine ausgefallene Stunde bleibt rot, ein anderes Fach bleibt gelb. Wiederkehrende
+Termine liefert der Kalender selbst.
 
 ## Set up
 

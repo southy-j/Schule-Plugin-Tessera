@@ -139,6 +139,13 @@ class StundenplanTile : public tessera::Tile {
     return top;
   }
 
+  std::string lesson_text(const plan::Cell &lesson, Font face, int width) {
+    std::string subject = subject_text(lesson, face, width);
+    if (lesson.event[0] == 0) return subject;
+    if (subject.empty()) return lesson.event;
+    return subject + "\n" + lesson.event;
+  }
+
   void paint() {
     if (title_label_ == nullptr) return;
     static const std::string none;
@@ -147,7 +154,7 @@ class StundenplanTile : public tessera::Tile {
     const std::string &week_state =
         (plugin_->week() != nullptr && plugin_->week()->has_state()) ? plugin_->week()->state : none;
     const int day = plan_day(tessera::epoch());
-    uint32_t hash = mix(blob) ^ (mix(week_state) << 1);
+    uint32_t hash = mix(blob) ^ (mix(week_state) << 1) ^ plugin_->terms_mark();
     if (!week_view_) hash ^= static_cast<uint32_t>(day + 1);
     if (seen_ && hash == seen_hash_ && !dirty_) return;
     seen_ = true;
@@ -158,8 +165,11 @@ class StundenplanTile : public tessera::Tile {
     const bool waiting = plugin_->plan() == nullptr || !plugin_->plan()->has_state() || blob.empty();
     if (waiting) plan::parse_plan("", grid_);
     else plan::parse_plan(blob, grid_);
-
     plan::Week week = plan::read_week(week_state);
+    if (week.kind == plan::Week::Kind::Dated) {
+      plan::apply_terms(grid_, plugin_->terms(), plugin_->term_count(), week.year, week.month, week.day);
+    }
+
     std::string week_line;
     if (waiting) {
       week_line = plugin_->text("loading");
@@ -209,7 +219,7 @@ class StundenplanTile : public tessera::Tile {
     const int grid_h = height_ - grid_top - pad;
     const int rows = grid_.rows;
     const int row_h = rows > 0 && grid_h > 0 ? (grid_h - (rows - 1) * gap) / rows : 0;
-    const bool show_grid = rows > 0 && row_h >= body_h;
+    const bool show_grid = rows > 0 && row_h > 0;
     const bool two = show_grid && row_h >= body_h * 2;
     const Font face = (show_grid && row_h >= ui::line_height(Font::BODY_LARGE)) ? Font::BODY_LARGE : Font::BODY;
     const int line_h = ui::line_height(face);
@@ -248,7 +258,8 @@ class StundenplanTile : public tessera::Tile {
           if (nl != std::string::npos) hour.resize(nl);
         }
         const int lines = (!hour.empty() && hour.find('\n') != std::string::npos) ? 2 : 1;
-        const int hour_h = body_h * lines;
+        int hour_h = body_h * lines;
+        if (hour_h > row_h) hour_h = row_h;
         const int hour_y = grid_top + row * (row_h + gap) + (row_h - hour_h) / 2;
         ui::set_font(hour_[row], Font::BODY);
         ui::set_color(hour_[row], theme::INK);
@@ -267,8 +278,9 @@ class StundenplanTile : public tessera::Tile {
         const int row_y = grid_top + row * (row_h + gap);
         place(block_[row][day], x0 + day * (cell + gap), row_y, cell, row_h);
         paint_block(block_[row][day], lesson.mark);
-        const std::string shown = subject_text(lesson, face, text_w);
-        int text_h = line_h;
+        const std::string shown = lesson_text(lesson, face, text_w);
+        int lines = shown.find('\n') == std::string::npos ? 1 : 2;
+        int text_h = line_h * lines;
         if (text_h > row_h) text_h = row_h;
         ui::set_font(word_[row][day], face);
         ui::set_color(word_[row][day], theme::INK);
@@ -283,11 +295,10 @@ class StundenplanTile : public tessera::Tile {
     const int pad = at_least(ui::px(3), 1);
     const int gap = at_least(ui::px(2), 1);
     const int inner = at_least(width_ - 2 * pad, 1);
+    // The day shows every hour row, including an empty first or last lesson.
     int used[plan::Grid::kRows];
     int count = 0;
-    for (int row = 0; row < grid_.rows && count < plan::Grid::kRows; row++) {
-      if (grid_.cell[row][shown_day_].mark != plan::Mark::Empty) used[count++] = row;
-    }
+    for (int row = 0; row < grid_.rows && count < plan::Grid::kRows; row++) used[count++] = row;
 
     Font title_font = Font::BODY_LARGE;
     for (Font face : {Font::TITLE, Font::BODY_LARGE, Font::BODY}) {
@@ -352,8 +363,6 @@ class StundenplanTile : public tessera::Tile {
     int inset = ui::px(2);
     if (inset * 2 + 4 > cell) inset = 0;
     const int text_w = at_least(cell - 2 * inset, 1);
-    int text_h = ui::line_height(face);
-    if (row_h > 0 && text_h > row_h) text_h = row_h;
 
     for (int slot = 0; slot < plan::Grid::kRows; slot++) {
       const bool on = slot < n;
@@ -378,11 +387,15 @@ class StundenplanTile : public tessera::Tile {
       place(hour_[slot], pad, row_y, hour_w, row_h);
       place(block_[slot][0], pad + hour_w + gap, row_y, cell, row_h);
       paint_block(block_[slot][0], lesson.mark);
+      const std::string shown = lesson_text(lesson, face, text_w);
+      int shown_h = ui::line_height(face);
+      if (shown.find('\n') != std::string::npos) shown_h *= 2;
+      if (row_h > 0 && shown_h > row_h) shown_h = row_h;
       ui::set_font(word_[slot][0], face);
       ui::set_color(word_[slot][0], theme::INK);
-      ui::set_text(word_[slot][0], subject_text(lesson, face, text_w));
-      lv_obj_set_pos(word_[slot][0], inset, (row_h - text_h) / 2);
-      lv_obj_set_size(word_[slot][0], text_w, at_least(text_h, 1));
+      ui::set_text(word_[slot][0], shown);
+      lv_obj_set_pos(word_[slot][0], inset, (row_h - shown_h) / 2);
+      lv_obj_set_size(word_[slot][0], text_w, at_least(shown_h, 1));
     }
   }
 
@@ -414,6 +427,113 @@ void SchulePluginTessera::set_schedule(const std::string &entity_id) {
 void SchulePluginTessera::setup() {
   add_tile("woche", [this]() { return new StundenplanTile(this); });
   add_tile("tag", [this]() { return new StundenplanTile(this); });
+}
+
+}  // namespace esphome::schule_plugin_tessera
+
+namespace esphome::schule_plugin_tessera {
+namespace {
+
+const char *kSchultermine = "calendar.schule_elisa_lausch_schultermine";
+
+bool read_clock(const char *text, int &year, int &month, int &day, int &minute, bool &all_day) {
+  year = month = day = minute = 0;
+  all_day = false;
+  if (text == nullptr || text[0] == 0) return false;
+  int hour = 0, min = 0;
+  if (std::sscanf(text, "%d-%d-%dT%d:%d", &year, &month, &day, &hour, &min) == 5) {
+    minute = hour * 60 + min;
+    return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+  }
+  if (std::sscanf(text, "%d-%d-%d", &year, &month, &day) == 3) {
+    all_day = true;
+    minute = -1;
+    return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+  }
+  return false;
+}
+
+}  // namespace
+
+void SchulePluginTessera::ask_terms() {
+  plan::Week week = plan::read_week(week_ != nullptr && week_->has_state() ? week_->state : "");
+  JsonDocument request;
+  request["ask"] = "call_service:calendar.get_events";
+  request["data"]["entity_id"] = kSchultermine;
+  if (week.kind == plan::Week::Kind::Dated) {
+    char start[32];
+    char end[32];
+    std::snprintf(start, sizeof(start), "%04d-%02d-%02dT00:00:00", week.year, week.month, week.day);
+    int year = week.year, month = week.month, day = week.day;
+    plan::shift_date(year, month, day, 5);
+    std::snprintf(end, sizeof(end), "%04d-%02d-%02dT00:00:00", year, month, day);
+    request["data"]["start_date_time"] = start;
+    request["data"]["end_date_time"] = end;
+  } else {
+    request["data"]["duration"]["days"] = 7;
+  }
+  asked_ = tessera::send(this, request.as<JsonObjectConst>());
+  asked_ticks_ = 0;
+}
+
+void SchulePluginTessera::take_terms(JsonVariantConst events) {
+  JsonArrayConst list = events.as<JsonArrayConst>();
+  if (list.isNull()) return;
+  term_count_ = 0;
+  for (JsonObjectConst event : list) {
+    if (term_count_ >= static_cast<int>(sizeof(terms_) / sizeof(terms_[0]))) break;
+    const char *summary = event["summary"] | "";
+    if (summary[0] == 0) summary = event["title"] | "";
+    if (summary[0] == 0) continue;
+    int year = 0, month = 0, day = 0, start_min = 0, end_min = -1;
+    bool all_day = false;
+    if (!read_clock(event["start"] | "", year, month, day, start_min, all_day)) continue;
+    int ey = 0, em = 0, ed = 0, end_clock = 0;
+    bool end_all = false;
+    if (read_clock(event["end"] | "", ey, em, ed, end_clock, end_all) && !end_all && !all_day) end_min = end_clock;
+    plan::Term &term = terms_[term_count_++];
+    term = {};
+    term.year = year;
+    term.month = month;
+    term.day = day;
+    term.start_min = all_day ? -1 : start_min;
+    term.end_min = end_min;
+    plan::copy_text(term.title, sizeof(term.title), summary);
+  }
+  terms_mark_++;
+}
+
+void SchulePluginTessera::on_ready() { wait_ = 0; }
+
+void SchulePluginTessera::on_interval(uint32_t) {
+  if (week_ != nullptr && week_->has_state() && week_->state != week_seen_) {
+    week_seen_ = week_->state;
+    asked_ = 0;
+    wait_ = 0;
+  }
+  if (asked_ != 0) {
+    if (++asked_ticks_ > 240) asked_ = 0;
+    return;
+  }
+  if (wait_ > 0) {
+    wait_--;
+    return;
+  }
+  ask_terms();
+  if (asked_ == 0) wait_ = 40;
+}
+
+void SchulePluginTessera::on_message(JsonObjectConst message) {
+  if ((message["re"] | 0u) != asked_) return;
+  asked_ = 0;
+  wait_ = 10 * 60 * 4;
+  if (!(message["ok"] | false)) return;
+  JsonVariantConst result = message["result"];
+  JsonVariantConst events = result["service_response"][kSchultermine]["events"];
+  if (!events.is<JsonArrayConst>()) events = result["response"][kSchultermine]["events"];
+  if (!events.is<JsonArrayConst>()) events = result[kSchultermine]["events"];
+  if (!events.is<JsonArrayConst>()) return;
+  take_terms(events);
 }
 
 }  // namespace esphome::schule_plugin_tessera

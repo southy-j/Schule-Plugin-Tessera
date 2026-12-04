@@ -20,3 +20,6 @@ schule_plugin_tessera:
   schedule: ${SCHEDULE}
   week: schule_plugin_tessera_week
   plan: schule_plugin_tessera_plan
+
+# Schultermine are not a new calendar. The screen asks Home Assistant for
+# calendar.schule_elisa_lausch_schultermine and draws those events on the timetable.

@@ -2,7 +2,7 @@
 # cannot carry, so the screen reads the Wochenplan JSON sensor named by the input.
 # Each tile has one size: that size is what a new tile starts at (docs/MANIFEST.md).
 id: schule_plugin_tessera
-version: 0.1.0
+version: 0.1.1
 api: "0.26"
 icon: calendar
 maintainer: southy-j
@@ -12,10 +12,11 @@ topics: [calendar]
 requires:
   esphome: 2026.6.2
 boards: any
-flash_kb: 28
+flash_kb: 32
 
 permissions:
   read_entities: ["{schedule}"]
+  ha_commands: ["call_service:calendar.get_events"]
 
 inputs:
   - id: schedule
@@ -31,12 +32,12 @@ tiles:
     name: tile_week
     icon: calendar
     sizes: { min: 4x3, max: 4x3 }
-    memory: 8192
+    memory: 12288
     example: tile_week_example
   # One day, for a small screen. Two cells by two.
   - id: tag
     name: tile_day
     icon: calendar
     sizes: { min: 2x2, max: 2x2 }
-    memory: 4096
+    memory: 8192
     example: tile_day_example

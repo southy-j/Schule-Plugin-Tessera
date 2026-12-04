@@ -316,6 +316,7 @@ void clear_grid(Grid &grid) {
       grid.cell[row][day].code[0] = 0;
       grid.cell[row][day].other[0] = 0;
       grid.cell[row][day].other_code[0] = 0;
+      grid.cell[row][day].event[0] = 0;
       grid.cell[row][day].mark = Mark::Empty;
     }
   }
@@ -326,7 +327,153 @@ bool useless(const std::string &blob) {
          blob == "unavailable";
 }
 
+int lesson_number(const char *hour) {
+  if (hour == nullptr) return 0;
+  while (*hour == ' ') hour++;
+  if (*hour < '0' || *hour > '9') return 0;
+  int number = 0;
+  while (*hour >= '0' && *hour <= '9') {
+    number = number * 10 + (*hour - '0');
+    if (number > Grid::kRows) return 0;
+    hour++;
+  }
+  return number;
+}
+
+// St.-Viti lesson bells. Hour 1 starts at 07:50. Hours 9 and 10 share 15:35–17:05.
+const char *kBellHm[] = {"",     "07:50", "08:40", "09:45", "10:35", "11:35",
+                         "12:25", "13:50", "14:40", "15:35", "16:20"};
+const int kBellStart[] = {0, 7 * 60 + 50, 8 * 60 + 40, 9 * 60 + 45, 10 * 60 + 35, 11 * 60 + 35,
+                          12 * 60 + 25, 13 * 60 + 50, 14 * 60 + 40, 15 * 60 + 35, 16 * 60 + 20};
+const int kBellEnd[] = {0, 8 * 60 + 35, 9 * 60 + 25, 10 * 60 + 30, 11 * 60 + 20, 12 * 60 + 20,
+                        13 * 60 + 10, 14 * 60 + 35, 15 * 60 + 25, 16 * 60 + 20, 17 * 60 + 5};
+const int kBellHours = 10;
+
+void label_hour(char *dst, size_t dst_size, int number) {
+  char buf[16];
+  if (number >= 1 && number <= kBellHours) std::snprintf(buf, sizeof(buf), "%d\n%s", number, kBellHm[number]);
+  else std::snprintf(buf, sizeof(buf), "%d", number);
+  copy_text(dst, dst_size, buf);
+}
+
+void clear_cell(Cell &cell) {
+  cell.subject[0] = 0;
+  cell.code[0] = 0;
+  cell.other[0] = 0;
+  cell.other_code[0] = 0;
+  cell.event[0] = 0;
+  cell.mark = Mark::Empty;
+}
+
+// Schulmanager omits an hour when nobody has that lesson. Hours 1 through 6 stay
+// anyway. The first lesson starts at 07:50. A later hour from the plan stays, in
+// order, and a gap is an empty row. A time the plan already sent is kept.
+void ensure_school_hours(Grid &grid) {
+  if (grid.rows <= 0) return;
+  int from[Grid::kRows + 1];
+  for (int n = 0; n <= Grid::kRows; n++) from[n] = -1;
+  int highest = 0;
+  for (int row = 0; row < grid.rows; row++) {
+    int number = lesson_number(grid.hour[row]);
+    if (number < 1 || from[number] >= 0) continue;
+    from[number] = row;
+    if (number > highest) highest = number;
+  }
+  if (highest < 1) return;
+  int last = highest > 6 ? highest : 6;
+  if (last > Grid::kRows) last = Grid::kRows;
+
+  Grid next;
+  clear_grid(next);
+  for (int number = 1; number <= last; number++) {
+    int dest = next.rows++;
+    if (from[number] >= 0) {
+      std::memcpy(next.hour[dest], grid.hour[from[number]], sizeof(next.hour[dest]));
+      for (int day = 0; day < Grid::kDays; day++) next.cell[dest][day] = grid.cell[from[number]][day];
+      if (number == 1 && std::strchr(next.hour[dest], ':') == nullptr) label_hour(next.hour[dest], sizeof(next.hour[dest]), 1);
+    } else {
+      label_hour(next.hour[dest], sizeof(next.hour[dest]), number);
+    }
+  }
+  grid = next;
+}
+
+int hour_for_term(int start_min, int end_min) {
+  if (start_min < 0) return 1;
+  for (int hour = 1; hour <= kBellHours; hour++) {
+    if (start_min >= kBellStart[hour] && start_min < kBellEnd[hour]) return hour;
+  }
+  if (end_min < 0) end_min = start_min + 45;
+  for (int hour = 1; hour <= kBellHours; hour++) {
+    if (start_min < kBellEnd[hour] && end_min > kBellStart[hour]) return hour;
+  }
+  return 0;
+}
+
+void extend_through(Grid &grid, int last) {
+  if (last < 6) last = 6;
+  if (last > kBellHours) last = kBellHours;
+  if (last > Grid::kRows) last = Grid::kRows;
+  if (grid.rows <= 0) {
+    clear_grid(grid);
+    for (int number = 1; number <= last; number++) {
+      int dest = grid.rows++;
+      label_hour(grid.hour[dest], sizeof(grid.hour[dest]), number);
+    }
+    return;
+  }
+  while (grid.rows < last) {
+    int number = grid.rows + 1;
+    int dest = grid.rows++;
+    label_hour(grid.hour[dest], sizeof(grid.hour[dest]), number);
+    for (int day = 0; day < Grid::kDays; day++) clear_cell(grid.cell[dest][day]);
+  }
+}
+
+void add_event_title(Cell &cell, const char *title) {
+  if (title == nullptr || title[0] == 0) return;
+  if (cell.event[0] == 0) {
+    copy_text(cell.event, sizeof(cell.event), title);
+    return;
+  }
+  std::string both(cell.event);
+  both += " · ";
+  both += title;
+  copy_text(cell.event, sizeof(cell.event), both);
+}
+
+int weekday_column(int year, int month, int day, int monday_year, int monday_month, int monday_day) {
+  int y = monday_year, m = monday_month, d = monday_day;
+  for (int column = 0; column < Grid::kDays; column++) {
+    if (y == year && m == month && d == day) return column;
+    shift_date(y, m, d, 1);
+  }
+  return -1;
+}
+
 }  // namespace
+
+void shift_date(int &year, int &month, int &day, int days) {
+  if (month < 1 || month > 12 || day < 1) return;
+  auto dim = [](int y, int m) {
+    static const int length[] = {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (m == 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0)) return 29;
+    return length[m];
+  };
+  while (days > 0) {
+    int room = dim(year, month) - day;
+    if (days <= room) {
+      day += days;
+      return;
+    }
+    days -= room + 1;
+    day = 1;
+    if (++month > 12) {
+      month = 1;
+      year++;
+    }
+  }
+}
 
 void copy_text(char *dst, size_t dst_size, const std::string &src) {
   if (dst_size == 0) return;
@@ -391,6 +538,35 @@ void parse_plan(const std::string &blob, Grid &grid) {
       }
     }
   }
+  ensure_school_hours(grid);
+}
+
+void apply_terms(Grid &grid, const Term *terms, int count, int monday_year, int monday_month, int monday_day) {
+  if (terms == nullptr || count <= 0 || monday_year < 1 || monday_month < 1 || monday_day < 1) return;
+  int last = grid.rows > 0 ? grid.rows : 6;
+  int place[32];
+  int n = count > 32 ? 32 : count;
+  for (int i = 0; i < n; i++) {
+    place[i] = 0;
+    if (terms[i].title[0] == 0) continue;
+    int hour = hour_for_term(terms[i].start_min, terms[i].end_min);
+    int column = weekday_column(terms[i].year, terms[i].month, terms[i].day, monday_year, monday_month, monday_day);
+    if (hour < 1 || column < 0) continue;
+    place[i] = hour;
+    if (hour > last) last = hour;
+  }
+  bool any = false;
+  for (int i = 0; i < n; i++) {
+    if (place[i] > 0) any = true;
+  }
+  if (!any) return;
+  extend_through(grid, last);
+  for (int i = 0; i < n; i++) {
+    if (place[i] < 1 || place[i] > grid.rows) continue;
+    int column = weekday_column(terms[i].year, terms[i].month, terms[i].day, monday_year, monday_month, monday_day);
+    if (column < 0) continue;
+    add_event_title(grid.cell[place[i] - 1][column], terms[i].title);
+  }
 }
 
 Week read_week(const std::string &state) {
@@ -407,6 +583,7 @@ Week read_week(const std::string &state) {
       day >= 1 && day <= 31) {
     week.kind = Week::Kind::Dated;
     week.number = number;
+    week.year = year;
     week.month = month;
     week.day = day;
     return week;

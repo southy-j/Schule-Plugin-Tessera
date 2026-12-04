@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 - 2026-12-04
+
+- Woche und Tag zeigen immer die Stunden 1 bis 6. Stunde 1 beginnt um 07:50. Eine spätere Stunde bleibt, wenn der Plan sie hat. Eine leere Zelle bleibt leer.
+- Schultermine aus `calendar.schule_elisa_lausch_schultermine` stehen in der Stunde, die sie überdecken. Das Fach bleibt, der Titel des Termins steht dazu. Eine ausgefallene Stunde bleibt rot, ein anderes Fach bleibt gelb.
+
 ## 0.1.0 - 2026-12-04
 
 - Woche ist ein Stundenplan von 4 mal 3: die Stunde, dann Montag bis Freitag, nur das Fach.
